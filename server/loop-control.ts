@@ -32,6 +32,10 @@ const TAIL_ROWS = 10;
  * events themselves and never on a schedule: a recurring row would keep an idle agent "fresh" for the retention plugin forever.
  */
 const announce = async (paseo: PaseoApi, agentId: string, text: string) => {
+  // Off by default (2026-11-26): the marker is a PLUGIN timeline row, which only the desktop app can draw through client.addTimelineRenderer; the phone app shows
+  // "Plugin timeline item unavailable." after every pause/resume. The daemon's plugin append takes no ordinary text row and the row has no plain-text fallback field,
+  // so the marker is written only when ROLE_ORCHESTRATOR_LOOP_MARKERS=1 (desktop-only users). The pause itself is unchanged.
+  if (process.env.ROLE_ORCHESTRATOR_LOOP_MARKERS !== "1") return;
   try {
     await paseo.agents.ref(agentId).timeline.append({ type: "plugin", id: `loop-${randomUUID()}`, kind: LOOP_ROW_KIND, version: 1, data: { text } });
   } catch (error) {

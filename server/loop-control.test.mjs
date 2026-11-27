@@ -60,6 +60,7 @@ function hooks() {
  const server = { on: (name, fn) => { registered[name] = fn; return () => {}; }, before: (name, fn) => { before = fn; return () => {}; } };
  return { server, startTurn: (paseo, id) => registered['agent.turn_started']({ agent: { id }, turnId: 't' }, { paseo }), archive: (paseo, id) => registered['agent.archived']({ agent: { id } }, { paseo }), sessionOpen: (paseo, request) => before({ request }, { paseo }) };
 }
+process.env.ROLE_ORCHESTRATOR_LOOP_MARKERS = '1'; // the visible marker row is opt-in (the phone app cannot draw it); these tests cover it
 const runtime = await installRoleTools();
 after(() => runtime.close());
 const loop = hooks();
@@ -153,4 +154,17 @@ test('role-launched agents get the loop tools on their own signed endpoint', asy
  const worker = runtime.workerMcpServer('g');
  const crossed = await call({ url: server.url, headers: worker.headers }, { method: 'tools/call', params: { name: 'pause_loop', arguments: {} } });
  assert.equal(crossed.error.code, -32001, 'a worker credential does not work on the loop endpoint');
+});
+
+
+test('by default no marker row is written (the phone app shows "Plugin timeline item unavailable." for it); the pause still works', async () => {
+ const w = world(['m']);
+ delete process.env.ROLE_ORCHESTRATOR_LOOP_MARKERS;
+ try {
+  await pass(w, 0);
+  await pauseByAgent(w.paseo, 'm');
+  assert.deepEqual(w.agents.get('m').rows, [], 'no plugin row appended');
+  await pass(w, 60 * MIN);
+  assert.equal(pings(w, 'm'), 0, 'the agent is still paused: no pings');
+ } finally { process.env.ROLE_ORCHESTRATOR_LOOP_MARKERS = '1'; }
 });
