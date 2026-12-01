@@ -31,7 +31,7 @@
 | 🔁 Re-read after compaction | Optional per-role setting: after a context compaction the agent is sent its role contract again |
 | ⏰ Periodic prompt | Optional per-role setting: send a prompt to every live agent of the role every N minutes, queued while it is busy |
 | ⏸️ Pause the loop | `pause_loop` / `resume_loop` agent tools (any real prompt wakes the agent) and `/roles-pause-agent-loop` / `/roles-resume-agent-loop` for a pause only you can lift |
-| ✅ Completion checking | Not available yet. The option is hidden until the Juke plugin it relies on can be installed |
+| ✅ Completion checking | Opt a role into Juke’s same-session whole-ask check (requires Juke 0.6 or later) |
 
 ## How it fits
 
@@ -53,7 +53,7 @@ Open **Settings → Plugins → Role Orchestrator → Roles and delegation**, cr
 
 <p align="center"><img src="docs/media/role-setup.png" width="520" alt="Editing the Supervisor role in Paseo: name, delegation description, provider, model, reasoning level, mode, role prompt, and allowed child roles with their context"></p>
 
-Completion checking is hidden for now. It hands a role's turns to the [Juke](https://github.com/papag00se/paseo-juke-plugin) plugin, which is not available to install yet, so the setting would do nothing. A role that already has it on keeps it and still shows it, so you can turn it off.
+Enable **Check completion of the whole ask** on a role to have [Juke](https://github.com/papag00se/paseo-juke-plugin) ask that agent for a visible verdict in its existing session. An enabled finding gets a cancellable nudge, not a second judge agent. Requires Juke 0.6 or later installed and enabled on the same host. Existing role opt-ins are preserved; other roles remain unchanged.
 
 ## Compatibility
 

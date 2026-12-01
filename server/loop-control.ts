@@ -85,13 +85,13 @@ export async function setByUser(paseo: PaseoApi, agentId: string, paused: boolea
   return state(false, null, resumed ? "Loop resumed." : "Loop was not paused.");
 }
 
-/** Whether the newest user message of the agent's timeline is one this plugin's periodic prompt sent. */
-export async function startedByPeriodicPrompt(paseo: PaseoApi, agentId: string): Promise<boolean> {
+/** A periodic ping or a Juke verdict request is not new work for the role. */
+async function startedByAutomaticCheck(paseo: PaseoApi, agentId: string): Promise<boolean> {
   const page = await paseo.agents.ref(agentId).timeline.refetch({ direction: "tail", projection: "canonical", limit: TAIL_ROWS });
   if (page.error) throw new Error(page.error);
   for (let index = page.entries.length - 1; index >= 0; index--) {
-    const item = page.entries[index].item as { type: string; messageId?: string };
-    if (item.type === "user_message") return item.messageId?.startsWith(PERIODIC_MESSAGE_PREFIX) ?? false;
+    const item = page.entries[index].item;
+    if (item.type === "user_message") return [item.messageId, item.clientMessageId].some(id => id?.startsWith(PERIODIC_MESSAGE_PREFIX) || id?.startsWith("juke-self-check:"));
   }
   return false;
 }
@@ -107,7 +107,7 @@ export function installLoopControl(server: PluginServerContext, tools: Promise<R
       const current = (await readPauses())[agentId];
       // A hard pause ignores prompts. Only a pause that exists when this turn begins can be ended by it.
       if (current?.kind !== "agent") return;
-      const periodic = await startedByPeriodicPrompt(paseo, agentId).catch((error) => {
+      const periodic = await startedByAutomaticCheck(paseo, agentId).catch((error) => {
         console.error("Could not tell what started the turn; treating it as a real prompt", { agentId, error });
         return false;
       });
