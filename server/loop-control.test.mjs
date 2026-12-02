@@ -82,9 +82,6 @@ test('a soft pause stops pings; a real prompt resumes them; the ping itself does
  w.agents.get('a').timeline.push({ item: { type: 'user_message', text: 'check in', messageId: 'role-orchestrator-periodic:late' } });
  await loop.startTurn(w.paseo, 'a');
  assert.equal((await readPauses()).a.kind, 'agent', 'the periodic prompt never resumes a pause');
- await w.paseo.agents.ref('a').send('Return a verdict only', { messageId: 'juke-self-check:abc' });
- await loop.startTurn(w.paseo, 'a');
- assert.equal((await readPauses()).a.kind, 'agent', 'a Juke verdict request is not a wake-up');
 
  w.userPrompt('a');
  await loop.startTurn(w.paseo, 'a');

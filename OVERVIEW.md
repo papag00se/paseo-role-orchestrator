@@ -2,7 +2,7 @@ Role Orchestrator lets you define reusable Paseo agent roles with their own inst
 
 Requires Paseo 0.14 through 0.16. Create roles in the plugin settings, choose their providers and models, and configure which child roles they may launch.
 
-Role instructions and the chosen parent context are sent to each agent's configured provider. Role turns consume provider quota. With Juke 0.6 or later enabled on the same host, a role can opt into a whole-request completion check. Juke asks for a visible verdict using the role agent’s existing session and offers a cancellable nudge only for an enabled finding. It does not create a judge agent. Role delegation rules apply to the plugin's role tools; provider-native agent creation is outside those rules.
+Role instructions and the chosen parent context are sent to each agent's configured provider. Agents and judges consume provider quota. Role delegation rules apply to the plugin's role tools; provider-native agent creation is outside those rules.
 
 A role can optionally restrict its subagents so they must run on a Paseo-tool-free `pi-worker` provider and can only message their parent. Setup of that provider is in the reference.
 

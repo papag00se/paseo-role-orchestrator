@@ -9,7 +9,8 @@ import { securePiAgentDirs } from "./server/launch-options";
 import { installLoopControl, setByUser } from "./server/loop-control";
 import { setAgentLoopPaused } from "./shared/loop-pause";
 import { piContextWindow } from "./server/launch-options";
-import { createRole, getContextWindow, deleteRole, launchRoleRpc, listRoles, updateRole } from "./shared/roles";
+import { createRole, getContextWindow, deleteRole, getCompletionJudge as getCompletionJudgeRpc, launchRoleRpc, listRoles, saveCompletionJudge as saveCompletionJudgeRpc, updateRole } from "./shared/roles";
+import { getCompletionJudge, saveCompletionJudge } from "./server/completion-judge";
 
 export default function contribute(server: PluginServerContext) {
   const periodic = installPeriodicPrompts();
@@ -18,6 +19,13 @@ export default function contribute(server: PluginServerContext) {
   server.handle(createRole, addRole);
   server.handle(updateRole, editRole);
   server.handle(deleteRole, removeRole);
+  // Completion checking for gated roles is done by Juke's strict profile, with this plugin's judge.
+  server.handle(getCompletionJudgeRpc, getCompletionJudge);
+  server.handle(saveCompletionJudgeRpc, async (input) => {
+    const saved = await saveCompletionJudge(input);
+    await publishJukeProfiles();
+    return saved;
+  });
   void securePiAgentDirs().catch((error) => console.error("Could not tighten generated Pi settings permissions", error));
   void publishJukeProfiles().catch((error) => console.error("Could not publish Juke profiles", error));
 
