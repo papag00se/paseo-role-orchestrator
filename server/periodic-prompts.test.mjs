@@ -1,5 +1,5 @@
 // Periodic prompts: first interval starts at discovery, due agents get one prompt, busy agents keep
-// exactly one pending prompt until idle, archived/closed/other-role agents are skipped, and the
+// exactly one pending prompt until idle, archived/other-role agents are skipped, closed agents are reopened by the prompt, and the
 // schedule survives a reload (state is on disk; a fresh pass continues it).
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -37,7 +37,7 @@ function world(entries) {
 
 test('scheduling, no stacking, busy handling, skipped agents, and persistence across reloads', async () => {
  const w = world();
- world.current = [agent('idle', 'idle'), agent('busy', 'idle'), agent('off', 'idle', off), agent('gone', 'idle', on, { archivedAt: 'x' }), agent('closed', 'closed'), agent('norole', 'idle', 'unknown')];
+ world.current = [agent('idle', 'idle'), agent('busy', 'idle'), agent('off', 'idle', off), agent('gone', 'idle', on, { archivedAt: 'x' }), agent('closed', 'closed', on), agent('norole', 'idle', 'unknown')];
  const t0 = 1_000_000_000_000;
  await runPass(w.paseo, t0);
  assert.equal(w.sent.length, 0, 'the first interval starts at discovery, nothing is sent yet');
@@ -45,15 +45,15 @@ test('scheduling, no stacking, busy handling, skipped agents, and persistence ac
  assert.equal(w.sent.length, 0);
  world.current[1].agent.status = 'running';
  await runPass(w.paseo, t0 + 30 * MIN);
- assert.deepEqual(w.sent, [['idle', '- check mail\n- check build']], 'only the idle, live, enabled-role agent is prompted; the busy one waits');
+ assert.deepEqual(w.sent, [['idle', '- check mail\n- check build'], ['closed', '- check mail\n- check build']], 'idle and closed agents are prompted; the busy one waits, archived, role-less and disabled-role agents never');
  await runPass(w.paseo, t0 + 31 * MIN);
  await runPass(w.paseo, t0 + 45 * MIN);
  await runPass(w.paseo, t0 + 59 * MIN);
- assert.equal(w.sent.length, 1, 'no extra prompt while busy or before the next interval, however many intervals pass');
+ assert.equal(w.sent.length, 2, 'no extra prompt while busy or before the next interval, however many intervals pass');
  // A "reload" is just a fresh pass: the busy agent was due long ago, so it gets exactly one when idle.
  world.current[1].agent.status = 'idle';
  await runPass(w.paseo, t0 + 100 * MIN);
- assert.deepEqual(w.sent.map(([id]) => id), ['idle', 'idle', 'busy'], 'one prompt for the long-busy agent, and the idle agent is due again after 30 minutes');
+ assert.deepEqual(w.sent.map(([id]) => id), ['idle', 'closed', 'idle', 'busy', 'closed'], 'one prompt for the long-busy agent; idle and closed agents are due again after 30 minutes');
  await runPass(w.paseo, t0 + 101 * MIN);
- assert.equal(w.sent.length, 3, 'sending restarts the interval');
+ assert.equal(w.sent.length, 5, 'sending restarts the interval');
 });

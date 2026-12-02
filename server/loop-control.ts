@@ -98,7 +98,7 @@ export async function startedByPeriodicPrompt(paseo: PaseoApi, agentId: string):
 
 /**
  * Lifecycle wiring: a soft-paused agent wakes on a real prompt (never on its own periodic ping);
- * archived and closed agents lose their pause; every role-launched agent gets the loop tools.
+ * archived agents lose their pause (a closed agent keeps it: closed only means the idle runtime was released); every role-launched agent gets the loop tools.
  */
 export function installLoopControl(server: PluginServerContext, tools: Promise<RoleToolsRuntime>): () => void {
   const removeTurnStarted = server.on("agent.turn_started", async (event, { paseo }) => {
@@ -122,7 +122,6 @@ export function installLoopControl(server: PluginServerContext, tools: Promise<R
   });
   const forgetAgent = async (event: { agent: { id: string } }) => forget([event.agent.id]).catch((error) => console.error("Loop cleanup failed", { error }));
   const removeArchived = server.on("agent.archived", forgetAgent);
-  const removeClosed = server.on("agent.closed", forgetAgent);
   const removeSessionOpen = server.before("agent.session_open", async ({ request }, { paseo }) => {
     if (request.purpose !== "interactive" || !request.labels[ROLE_LABEL]) return;
     const runtime = await tools;
@@ -132,7 +131,6 @@ export function installLoopControl(server: PluginServerContext, tools: Promise<R
   return () => {
     removeTurnStarted();
     removeArchived();
-    removeClosed();
     removeSessionOpen();
   };
 }

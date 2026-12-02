@@ -40,17 +40,18 @@ async function save(since: Since): Promise<void> {
 }
 
 /**
- * One scheduling pass. A live agent whose role has a periodic prompt is due `minutes` after its
- * interval started. A due agent that is idle gets the prompt and its interval restarts; a busy one
+ * One scheduling pass. An unarchived agent whose role has a periodic prompt is due `minutes` after its
+ * interval started. A due agent that is idle, or closed (sending reopens it), gets the prompt and its interval restarts; a busy one
  * stays due (that is the single pending prompt) and is sent when it goes idle. Only the interval
  * start is persisted, so reloads lose nothing and no pass can send twice for one interval.
  */
 export function runPass(paseo: PaseoApi, now = Date.now()): Promise<void> {
   return exclusive(async () => {
     const [{ roles }, { entries, pageInfo }, since, pauses] = await Promise.all([getRoles(), paseo.agents.list(), load(), readPauses()]);
-    // A pause belongs to a live agent: archived and closed agents (and deleted ones, when the list is complete) lose theirs.
+    // A pause belongs to an unarchived agent: archived ones (and deleted ones, when the list is complete) lose theirs.
+    // "Closed" only means Paseo released the idle runtime; the agent still exists and keeps its pause and schedule.
     const listed = new Set(entries.map(({ agent }) => agent.id));
-    const stale = entries.filter(({ agent }) => agent.archivedAt || agent.status === "closed").map(({ agent }) => agent.id);
+    const stale = entries.filter(({ agent }) => agent.archivedAt).map(({ agent }) => agent.id);
     if (!pageInfo?.nextCursor) stale.push(...Object.keys(pauses).filter((id) => !listed.has(id)));
     if (stale.some((id) => pauses[id])) await forget(stale);
     const next: Since = {};
@@ -58,12 +59,11 @@ export function runPass(paseo: PaseoApi, now = Date.now()): Promise<void> {
     for (const { agent } of entries) {
       const role = roles.find((candidate) => candidate.id === agent.labels?.[ROLE_LABEL]);
       const schedule = role?.periodicPrompt;
-      const live = !agent.archivedAt && agent.status !== "closed";
-      if (!schedule?.enabled || !schedule.prompt.trim() || !live) continue;
+      if (!schedule?.enabled || !schedule.prompt.trim() || agent.archivedAt) continue;
       let start = since[agent.id];
       if (start === undefined) { start = now; changed = true; }
       // A paused loop sends nothing; its interval restarts when it is resumed (restartInterval).
-      if (!pauses[agent.id] && now >= start + schedule.minutes * 60_000 && agent.status === "idle") {
+      if (!pauses[agent.id] && now >= start + schedule.minutes * 60_000 && (agent.status === "idle" || agent.status === "closed")) {
         try {
           await paseo.agents.ref(agent.id).send(schedule.prompt, { messageId: `${PERIODIC_MESSAGE_PREFIX}${randomUUID()}` });
           start = now;

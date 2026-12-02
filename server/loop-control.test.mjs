@@ -120,7 +120,7 @@ test('a user pause is hard: real prompts and the agent cannot lift it, only the 
  await assert.rejects(setByUser(bare.paseo, 'c', true), /not launched from a role/);
 });
 
-test('pauses persist on disk and archived or closed agents lose theirs', async () => {
+test('pauses persist on disk and archived agents lose theirs, closed agents keep theirs', async () => {
  const w = world(['d', 'e', 'f']);
  await pauseByAgent(w.paseo, 'd'); await setByUser(w.paseo, 'e', true); await pauseByAgent(w.paseo, 'f');
  const onDisk = JSON.parse(readFileSync(join(home, 'plugin-data', 'role-orchestrator-loop-pause.json'), 'utf8'));
@@ -130,7 +130,7 @@ test('pauses persist on disk and archived or closed agents lose theirs', async (
  w.agents.get('f').status = 'closed';
  await pass(w, 0);
  const left = await readPauses();
- assert.equal(left.d, undefined); assert.equal(left.e, undefined); assert.equal(left.f, undefined);
+ assert.equal(left.d, undefined); assert.equal(left.e, undefined); assert.equal(left.f.kind, 'agent', 'closed only means the runtime was released; the pause (and the user\'s hard pause) must survive it');
 });
 
 test('role-launched agents get the loop tools on their own signed endpoint', async () => {
