@@ -32,6 +32,10 @@
 | ⏰ Periodic prompt | Optional per-role setting: send a prompt to every live agent of the role every N minutes, queued while it is busy |
 | ⏸️ Pause the loop | `pause_loop` / `resume_loop` agent tools (any real prompt wakes the agent) and `/roles-pause-agent-loop` / `/roles-resume-agent-loop` for a pause only you can lift |
 
+## Development and deployed versions
+
+The local development checkout includes opt-in completion checking with [Juke](https://github.com/papag00se/paseo-juke-plugin). The deployed Role Orchestrator on `sakura` is the standalone package from commit `897af09`, installed from `~/.local/share/paseo/deployed-plugins/role-orchestrator-0.6.1-897af09`. Do not repoint that installation to the development checkout. Juke runs as a separate plugin on that host.
+
 ## How it fits
 
 ![How role settings work together: the parts of a role, a Supervisor launching Coder, Reviewer and General Purpose children, and the three child context options](docs/media/role-settings.png)
@@ -56,7 +60,7 @@ Open **Settings → Plugins → Role Orchestrator → Roles and delegation**, cr
 
 Targets Paseo **0.18.2** (`>=0.18.2 <0.19.0`), with all three Paseo development SDKs pinned to **0.18.2**. Settings screens, workspace/agent panels, Command Center navigation, and lifecycle hooks use the current runtime contracts. This plugin does not register legacy surfaces, sidebar items, or composer contributions.
 
-Role editing and launch dialogs use the host's scrolling modal body and sheet-aware text inputs, so compact clients retain keyboard and gesture handling. Existing role data, delegation settings, and completion-gate settings keep their storage paths and formats; reload does not reset them. A gate-enabled role that ends a turn with unfinished work is still sent back to continue. Earlier Paseo implementations remain in Git history.
+Role editing and launch dialogs use the host's scrolling modal body and sheet-aware text inputs, so compact clients retain keyboard and gesture handling. Existing role data and delegation settings keep their storage paths and formats; reload does not reset them. The standalone package does not use saved completion-gate settings. Earlier Paseo implementations remain in Git history.
 
 Provider-native `create_agent` remains outside the role policy: the plugin cannot enforce a per-agent ban through Paseo's provider-wide tool settings. See the reference for the exact delegation boundary.
 
