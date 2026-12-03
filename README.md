@@ -4,7 +4,7 @@
 
 # Paseo Role Orchestrator
 
-![Paseo compatibility](https://img.shields.io/badge/Paseo-0.14%E2%80%930.16-22c55e?style=flat-square)
+![Paseo compatibility](https://img.shields.io/badge/Paseo-0.18.2-22c55e?style=flat-square)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?style=flat-square&logo=typescript&logoColor=white)
 ![Platform](https://img.shields.io/badge/Platform-Desktop,%20web%20%26%20mobile-64748b?style=flat-square)
 
@@ -31,7 +31,6 @@
 | 🔁 Re-read after compaction | Optional per-role setting: after a context compaction the agent is sent its role contract again |
 | ⏰ Periodic prompt | Optional per-role setting: send a prompt to every live agent of the role every N minutes, queued while it is busy |
 | ⏸️ Pause the loop | `pause_loop` / `resume_loop` agent tools (any real prompt wakes the agent) and `/roles-pause-agent-loop` / `/roles-resume-agent-loop` for a pause only you can lift |
-| ✅ Completion checking | Not available yet. The option is hidden until the Juke plugin it relies on can be installed |
 
 ## How it fits
 
@@ -39,7 +38,7 @@
 
 ## Getting started
 
-Requires Paseo 0.14 through 0.16 (run on 0.14, typechecked against 0.16.0) (daemon and app):
+Requires Paseo 0.18.2 (daemon and app):
 
 ```bash
 git clone https://github.com/papag00se/paseo-role-orchestrator.git
@@ -53,11 +52,9 @@ Open **Settings → Plugins → Role Orchestrator → Roles and delegation**, cr
 
 <p align="center"><img src="docs/media/role-setup.png" width="520" alt="Editing the Supervisor role in Paseo: name, delegation description, provider, model, reasoning level, mode, role prompt, and allowed child roles with their context"></p>
 
-Completion checking is hidden for now. It hands a role's turns to the [Juke](https://github.com/papag00se/paseo-juke-plugin) plugin, which is not available to install yet, so the setting would do nothing. A role that already has it on keeps it and still shows it, so you can turn it off.
-
 ## Compatibility
 
-Targets Paseo **0.14.x**, with all three Paseo development SDKs pinned to **0.14.0**. Settings screens, workspace/agent panels, Command Center navigation, and lifecycle hooks use the current runtime contracts. This plugin does not register legacy surfaces, sidebar items, or composer contributions.
+Targets Paseo **0.18.2** (`>=0.18.2 <0.19.0`), with all three Paseo development SDKs pinned to **0.18.2**. Settings screens, workspace/agent panels, Command Center navigation, and lifecycle hooks use the current runtime contracts. This plugin does not register legacy surfaces, sidebar items, or composer contributions.
 
 Role editing and launch dialogs use the host's scrolling modal body and sheet-aware text inputs, so compact clients retain keyboard and gesture handling. Existing role data, delegation settings, and completion-gate settings keep their storage paths and formats; reload does not reset them. A gate-enabled role that ends a turn with unfinished work is still sent back to continue. Earlier Paseo implementations remain in Git history.
 

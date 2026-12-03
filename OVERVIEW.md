@@ -1,6 +1,6 @@
 Role Orchestrator lets you define reusable Paseo agent roles with their own instructions, provider, model, and delegation permissions. Launch roles from a workspace and allow selected roles to launch children with no parent context, a summary, or the full session.
 
-Requires Paseo 0.14 through 0.16. Create roles in the plugin settings, choose their providers and models, and configure which child roles they may launch.
+Requires Paseo 0.18.2. Create roles in the plugin settings, choose their providers and models, and configure which child roles they may launch.
 
 Role instructions and the chosen parent context are sent to each agent's configured provider. Agents and judges consume provider quota. Role delegation rules apply to the plugin's role tools; provider-native agent creation is outside those rules.
 

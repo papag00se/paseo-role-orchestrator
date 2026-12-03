@@ -1,16 +1,16 @@
 # Paseo Role Orchestrator
 
-A trusted local Paseo plugin for reusable, provider-neutral agent roles. Requires Paseo 0.14.x on both the daemon and connected app.
+A trusted local Paseo plugin for reusable, provider-neutral agent roles. Requires Paseo 0.18.2 on both the daemon and connected app.
 
-## Paseo 0.14 compatibility
+## Paseo 0.18.2 compatibility
 
-- `@getpaseo/plugin`, `@getpaseo/client`, and `@getpaseo/protocol` development dependencies are pinned to 0.14.0. The manifest excludes older runtimes and the next minor release pending validation.
+- `@getpaseo/plugin`, `@getpaseo/client`, and `@getpaseo/protocol` development dependencies are pinned to 0.18.2. The manifest excludes older runtimes and the next minor release pending validation.
 - The client uses supported settings screens, contextual workspace panels, and a global Command Center action. There are no legacy `addSurface`, `addSidebarItem`, or composer registrations to migrate. `PluginSurfaceProps` remains the documented settings-screen contract in 0.11.2.
 - Modal forms use host-provided `TextInput` for native sheet keyboard handling and a single scroll owner (`Modal.Content`). Panel lists use the host-provided `ScrollView`.
 - Role catalog, failure evidence, and delegation credentials retain their existing storage paths and formats. No settings migration or reset is performed.
 - Reload only this installation with `paseo plugin reload paseo-role-orchestrator`; do not remove it or restart the daemon.
 
-Validation on 0.14.0 SDK (2026-10-31): typecheck and all 71 tests passed; live reload is checked after the desktop upgrade.
+Validation on 0.18.2 SDK: typecheck and all 49 tests pass (Node 22.23.4); the tests need Node 22.18+ (`registerHooks`). Live reload is done by the deployer.
 
 Validation on 0.11.2: typecheck and all 63 tests passed. Live reload reported `running` with no current load error, and logs recorded `Plugin ready`. Read-only RPC checks returned all four existing roles and configured gate settings; an invalid role launch was correctly rejected without creating an agent. Client contract tests exercise settings navigation and wide/compact role-editor rendering with host primitives, but are not a real-device visual test. Completion tests use mocked providers; no live judge model turn was started during migration.
 
@@ -25,7 +25,7 @@ Validation on 0.11.2: typecheck and all 63 tests passed. Live reload reported `r
 - Child-role launcher in an agent's `Child roles` panel, restricted to that parent role's checklist.
 - Real Paseo parent/child relationships and role labels.
 - A live workspace role-agent hierarchy that opens the regular Paseo agent chat on selection.
-- Completion checking is hidden while the Juke plugin it depends on is not available to install (`COMPLETION_CHECKING_AVAILABLE` in `shared/roles.ts`; flip it to show the setting and the Completion judge page again). Roles that already have it on keep it and still show it. Completion checking moved to Juke (2026-11). A role's **Check completion of the whole ask** setting (`delegation.completionGateEnabled`, stored unchanged) is published to Juke's public profile file, `plugin-data/juke-profiles.json`, as `{"labels": {"paseo-role-orchestrator.role-id": {"<roleId>": "strict"}}}`, or `{"profile": "strict", "judge": {...}}` when a completion judge is set. It is rewritten whenever roles or the judge change and at plugin load, so agents launched before a role was switched on are covered too. Juke judges those agents exactly like any other agent plus a whole-ask check; see Juke's reference. The **Completion judge** settings page (provider, model, reasoning) chooses the model; by default each agent is judged by its own model. It is stored in the former gate's settings file, `plugin-data/role-orchestrator-completion-gate.json`, so an existing gate judge choice carries over; that file's old `modeId` and `prompt` fields are ignored.
+- Juke integration is removed pending approval: this plugin no longer writes `plugin-data/juke-profiles.json` and has no completion-judge RPC, setting or settings page. The per-role `delegation.completionGateEnabled` field stays in the role schema so existing role files keep it, but nothing reads it and the UI no longer shows it. The old `plugin-data/role-orchestrator-completion-gate.json` is left untouched on disk.
 
 Run client compatibility, extraction, summarization, and lifecycle integration tests with `npm test` on Node with TypeScript stripping and `registerHooks` support (Node 22.18+). Integration tests cover missing model-window metadata, all verdict dispositions, overflow recovery, stale results, failed parent turns, prose-wrapped verdict extraction, the constrained malformed-verdict retry, and the fail-closed continuation with preserved raw judge output. Provider responses are mocked; these tests do not replace a live model smoke test.
 
