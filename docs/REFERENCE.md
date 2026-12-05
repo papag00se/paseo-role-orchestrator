@@ -63,7 +63,7 @@ Add a provider that extends `pi` with Paseo tools turned off. It inherits `pi`'s
 jq '.agents.providers["pi-worker"] = {extends: "pi", label: "Pi worker", paseoTools: {enabled: false}, models: .agents.providers.pi.models}' ~/.paseo/config.json > /var/tmp/config.json && mv /var/tmp/config.json ~/.paseo/config.json && paseo reload
 ```
 
-The resulting entry is `"pi-worker": { "extends": "pi", "label": "Pi worker", "paseoTools": { "enabled": false }, "models": [ <same array as pi> ] }`. Re-run it after changing the `pi` model list. Roles that launch workers choose provider `pi-worker` and any `pi` model.
+The resulting entry is `"pi-worker": { "extends": "pi", "label": "Pi worker", "paseoTools": { "enabled": false }, "models": [ <same array as pi> ] }`. Keep the worker’s `models` in sync when changing the `pi` model list. On Jesse’s host, `ai-stack-upgrade --models-only` updates both lists. Roles that launch workers choose provider `pi-worker` and any `pi` model.
 
 Why not `enabled: true` with `disabledTools`? Paseo delivers plugin-attached tools through its own MCP server, and `enabled: false` stops that server being injected at all (and filters plugin tools). So `message_parent` is served by this plugin's own MCP endpoint (`/worker-mcp`, launch-only through `agent.session_open`) rather than as an attached tool. The result is default-deny: a Paseo upgrade that adds tools cannot leak them to workers.
 
