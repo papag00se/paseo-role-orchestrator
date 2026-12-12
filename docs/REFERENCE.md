@@ -4,7 +4,7 @@ A trusted local Paseo plugin for reusable, provider-neutral agent roles. Require
 
 ## Paseo 0.14 compatibility
 
-- `@getpaseo/plugin`, `@getpaseo/client`, and `@getpaseo/protocol` development dependencies are pinned to 0.14.0. The manifest excludes older runtimes and the next minor release pending validation.
+- `@getpaseo/plugin`, `@getpaseo/client`, and `@getpaseo/protocol` development dependencies are pinned to 0.14.0. The manifest declares only a lower bound; never an upper bound.
 - The client uses supported settings screens, contextual workspace panels, and a global Command Center action. There are no legacy `addSurface`, `addSidebarItem`, or composer registrations to migrate. `PluginSurfaceProps` remains the documented settings-screen contract in 0.11.2.
 - Modal forms use host-provided `TextInput` for native sheet keyboard handling and a single scroll owner (`Modal.Content`). Panel lists use the host-provided `ScrollView`.
 - Role catalog, failure evidence, and delegation credentials retain their existing storage paths and formats. No settings migration or reset is performed.

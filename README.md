@@ -58,7 +58,7 @@ Open **Settings → Plugins → Role Orchestrator → Roles and delegation**, cr
 
 ## Compatibility
 
-Targets Paseo **0.18.2** (`>=0.18.2 <0.19.0`), with all three Paseo development SDKs pinned to **0.18.2**. Settings screens, workspace/agent panels, Command Center navigation, and lifecycle hooks use the current runtime contracts. This plugin does not register legacy surfaces, sidebar items, or composer contributions.
+Targets Paseo **0.18.2** (`>=0.18.2`, no upper bound), with all three Paseo development SDKs pinned to **0.18.2**. Settings screens, workspace/agent panels, Command Center navigation, and lifecycle hooks use the current runtime contracts. This plugin does not register legacy surfaces, sidebar items, or composer contributions.
 
 Role editing and launch dialogs use the host's scrolling modal body and sheet-aware text inputs, so compact clients retain keyboard and gesture handling. Existing role data and delegation settings keep their storage paths and formats; reload does not reset them. The standalone package does not use saved completion-gate settings. Earlier Paseo implementations remain in Git history.
 
