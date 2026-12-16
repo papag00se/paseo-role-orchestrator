@@ -32,16 +32,15 @@ export function compactionReserve(windowTokens: number | null, triggerTokens: nu
 
 const piHome = () => process.env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent");
 
-/** Pi's own catalog of context windows. Model ids look like `provider/model`; a bare id searches every provider. */
-export async function piContextWindow(model: string): Promise<number | null> {
-  const slash = model.indexOf("/");
-  const providerName = slash > 0 ? model.slice(0, slash) : null;
-  const id = slash > 0 ? model.slice(slash + 1) : model;
-  const windows: number[] = [];
-  const collect = (provider: string | null, models: unknown) => {
-    if (!Array.isArray(models) || (providerName && provider !== providerName)) return;
+/** Context windows known to Pi, including custom models. Custom definitions override the catalog. */
+async function piContextWindows(): Promise<Map<string, number>> {
+  const windows = new Map<string, number>();
+  const collect = (provider: string, models: unknown) => {
+    if (!Array.isArray(models)) return;
     for (const entry of models) {
-      if (entry && entry.id === id && Number.isInteger(entry.contextWindow)) windows.push(entry.contextWindow);
+      if (entry && typeof entry.id === "string" && Number.isSafeInteger(entry.contextWindow) && entry.contextWindow > 0) {
+        windows.set(`${provider}/${entry.id}`, entry.contextWindow);
+      }
     }
   };
   try {
@@ -52,7 +51,13 @@ export async function piContextWindow(model: string): Promise<number | null> {
     const custom = JSON.parse(await readFile(join(piHome(), "models.json"), "utf8")) as { providers?: Record<string, { models?: unknown }> };
     for (const [provider, value] of Object.entries(custom.providers ?? {})) collect(provider, value?.models);
   } catch { /* no custom models */ }
-  return windows[0] ?? null;
+  return windows;
+}
+
+export async function piContextWindow(model: string): Promise<number | null> {
+  const windows = await piContextWindows();
+  if (model.includes("/")) return windows.get(model) ?? null;
+  return [...windows].find(([key]) => key.slice(key.indexOf("/") + 1) === model)?.[1] ?? null;
 }
 
 const piAgentDirRoot = () => join(process.env.PASEO_HOME || join(homedir(), ".paseo"), "plugin-data", "role-orchestrator-pi-agent");
@@ -80,9 +85,9 @@ export async function securePiAgentDirs(): Promise<void> {
  * packages stay shared) except `settings.json`, which is the user's file plus a per-model reserve.
  * The directory is keyed by its content, so agents with the same setting share one.
  */
-export async function piAgentDirWithReserve(model: string, reserveTokens: number): Promise<string> {
+export async function piAgentDirWithReserve(model: string, reserveTokens: number, reserves: ReadonlyMap<string, number> = new Map([[model, reserveTokens]])): Promise<string> {
   const base = piHome();
-  const key = createHash("sha256").update(`${base}\n${model}\n${reserveTokens}`).digest("hex").slice(0, 16);
+  const key = createHash("sha256").update(`${base}\n${model}\n${reserveTokens}\n${JSON.stringify([...reserves].sort(([a], [b]) => a.localeCompare(b)))}`).digest("hex").slice(0, 16);
   const dir = join(piAgentDirRoot(), key);
   await mkdir(dir, { recursive: true, mode: 0o700 });
   await chmod(piAgentDirRoot(), 0o700);
@@ -90,7 +95,10 @@ export async function piAgentDirWithReserve(model: string, reserveTokens: number
   let settings: Record<string, any> = {};
   try { settings = JSON.parse(await readFile(join(base, "settings.json"), "utf8")); } catch { /* no user settings */ }
   const compaction = { ...(settings.compaction ?? {}) };
-  compaction.modelOverrides = { ...(compaction.modelOverrides ?? {}), [model]: { ...(compaction.modelOverrides?.[model] ?? {}), reserveTokens } };
+  compaction.modelOverrides = { ...(compaction.modelOverrides ?? {}) };
+  for (const [key, reserve] of reserves) {
+    compaction.modelOverrides[key] = { ...(compaction.modelOverrides[key] ?? {}), reserveTokens: reserve };
+  }
   // Written private and swapped in whole, so a copy an older version made with looser permissions is replaced too.
   const target = join(dir, "settings.json");
   const temporary = `${target}.tmp-${process.pid}-${randomUUID()}`;
@@ -109,9 +117,22 @@ export async function piAgentDirWithReserve(model: string, reserveTokens: number
 export async function roleLaunchEnv(role: Role, provider: string, launchedModel: string): Promise<Record<string, string>> {
   const env = cacheEnv(provider, effectiveCacheRetention(role));
   if (!PI_PROVIDERS.has(provider)) return env;
-  const window = role.compaction.contextWindowTokens ?? (await piContextWindow(launchedModel));
-  const reserve = compactionReserve(window, role.compaction.triggerTokens);
-  if (reserve !== null) env.PI_CODING_AGENT_DIR = await piAgentDirWithReserve(launchedModel, reserve);
+  const trigger = role.compaction.triggerTokens;
+  if (!trigger) return env;
+  const windows = await piContextWindows();
+  // The saved window belongs to the role's configured model, not a launch-time override.
+  if (!windows.has(role.model) && role.compaction.contextWindowTokens) windows.set(role.model, role.compaction.contextWindowTokens);
+  // Preserve the existing launch-override behavior when its window is not in Pi's catalog.
+  if (!windows.has(launchedModel) && role.compaction.contextWindowTokens) windows.set(launchedModel, role.compaction.contextWindowTokens);
+  const reserves = new Map<string, number>();
+  for (const [model, window] of windows) {
+    const reserve = compactionReserve(window, trigger);
+    if (reserve !== null) reserves.set(model, reserve);
+  }
+  if (reserves.size) {
+    const first = reserves.entries().next().value!;
+    env.PI_CODING_AGENT_DIR = await piAgentDirWithReserve(launchedModel, first[1], reserves);
+  }
   return env;
 }
 

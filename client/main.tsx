@@ -306,9 +306,9 @@ function RoleEditor({
     if (contextWindow && contextWindow !== draft.compaction.contextWindowTokens) {
       setDraft((current) => ({ ...current, compaction: { ...current.compaction, contextWindowTokens: contextWindow } }));
     } else if (!contextWindow && draft.model && !catalogWindow.isLoading && draft.compaction.contextWindowTokens !== null) {
-      setDraft((current) => ({ ...current, compaction: { triggerTokens: null, contextWindowTokens: null } }));
+      setDraft((current) => ({ ...current, compaction: { triggerTokens: draft.provider === "codex" ? current.compaction.triggerTokens : null, contextWindowTokens: null } }));
     }
-  }, [contextWindow, draft.model, catalogWindow.isLoading]);
+  }, [contextWindow, draft.model, draft.provider, catalogWindow.isLoading]);
   const cacheDefault = draft.delegation.enabled ? "long" : "short";
   const providerOptions: PickerOption[] = providerEntries.map((entry) => ({
     id: entry.provider,
@@ -425,19 +425,19 @@ function RoleEditor({
           <View>
             <Text style={styles.label}>Compaction trigger (tokens)</Text>
             <TextInput
-              value={triggerText ?? (contextWindow ? String(draft.compaction.triggerTokens ?? contextWindow) : "")}
-              editable={Boolean(contextWindow)}
+              value={triggerText ?? (draft.compaction.triggerTokens !== null ? String(draft.compaction.triggerTokens) : contextWindow ? String(contextWindow) : "")}
+              editable={Boolean(contextWindow) || (draft.provider === "codex" && Boolean(draft.model))}
               keyboardType="number-pad"
               onChangeText={(text) => {
                 setTriggerText(text);
                 const tokens = Number.parseInt(text.replace(/\D/g, ""), 10);
-                update({ compaction: { ...draft.compaction, triggerTokens: Number.isFinite(tokens) && contextWindow && tokens >= 1000 && tokens < contextWindow ? tokens : null } });
+                update({ compaction: { ...draft.compaction, triggerTokens: Number.isFinite(tokens) && tokens >= 1000 && (contextWindow ? tokens < contextWindow : draft.provider === "codex") ? tokens : null } });
               }}
-              placeholder={isPi ? "Choose a model first" : "Not available for this provider"}
+              placeholder={isPi || draft.provider === "codex" ? "Choose a model first" : "Not available for this provider"}
               placeholderTextColor={theme.colors.foregroundMuted}
               style={styles.input}
             />
-            <Text style={styles.hint}>{contextWindow ? `Compact the context at this many tokens. Defaults to the model's window (${contextWindow.toLocaleString()}), which is normal compaction; lower it to compact earlier. A value at or above the window is ignored.` : "Needs a known context window. Only Pi providers support it; other providers compact on their own schedule."}</Text>
+            <Text style={styles.hint}>{contextWindow ? `Compact the context at this many tokens. Defaults to the model's window (${contextWindow.toLocaleString()}), which is normal compaction; lower it to compact earlier. A value at or above the window is ignored.` : draft.provider === "codex" ? "Enter a token threshold. Codex may compact earlier to fit the selected model's context window; this requires a host that supports the option." : "Needs a known context window. Pi providers support this setting; other providers compact on their own schedule."}</Text>
           </View>
           <Pressable
             accessibilityRole="checkbox"

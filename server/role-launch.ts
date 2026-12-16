@@ -161,6 +161,9 @@ export async function launchRole(
   const systemPrompt = systemPromptForRole(child, roles);
   const canDelegate = allowedChildRoles(child, roles).length > 0;
   const extraConfig = attach?.(child, canDelegate) ?? {};
+  const codexTrigger = child.provider === "codex" ? child.compaction.triggerTokens : null;
+  const providerOptions = extraConfig.options && typeof extraConfig.options === "object"
+    ? extraConfig.options as Record<string, unknown> : {};
   const agent = await paseo.workspaces.ref(workspaceId).agents.create({
     ...(request.parent ? { parent: request.parent.agentId } : {}),
     title: request.title?.trim() || child.name,
@@ -176,6 +179,7 @@ export async function launchRole(
       ...(child.modeId ? { modeId: child.modeId } : {}),
       ...(systemPrompt ? { systemPrompt } : {}),
       ...extraConfig,
+      ...(codexTrigger ? { options: { ...providerOptions, model_auto_compact_token_limit: codexTrigger } } : {}),
     },
   });
 

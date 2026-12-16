@@ -24,7 +24,7 @@ process.env.PI_CODING_AGENT_DIR = pi;
 after(() => rmSync(home, { recursive: true, force: true }));
 writeFileSync(join(pi, 'settings.json'), JSON.stringify({ theme: 'x', compaction: { keepRecentTokens: 5, modelOverrides: { 'a/other': { reserveTokens: 9 } } } }));
 writeFileSync(join(pi, 'auth.json'), '{"secret":true}');
-writeFileSync(join(pi, 'models-store.json'), JSON.stringify({ anthropic: { models: [{ id: 'claude-big', contextWindow: 1000000 }] } }));
+writeFileSync(join(pi, 'models-store.json'), JSON.stringify({ anthropic: { models: [{ id: 'claude-big', contextWindow: 1000000 }, { id: 'claude-small', contextWindow: 500000 }, { id: 'claude-tiny', contextWindow: 100000 }] }, 'openai-codex': { models: [{ id: 'codex', contextWindow: 800000 }] } }));
 
 const ID = '11111111-1111-4111-8111-111111111111';
 const role = (over = {}) => ({ id: ID, name: 'R', description: '', provider: 'pi', model: 'anthropic/claude-big', thinkingOptionId: null, modeId: null, systemPrompt: '',
@@ -94,6 +94,22 @@ test('the launched model (a per-launch override) is the one that gets the reserv
  const out = await applyRoleLaunchOptions(open('pi', { 'paseo-role-orchestrator.role-id': ID, 'paseo-role-orchestrator.model': 'anthropic/other-model' }));
  const settings = JSON.parse(readFileSync(join(out.env.PI_CODING_AGENT_DIR, 'settings.json'), 'utf8'));
  assert.equal(settings.compaction.modelOverrides['anthropic/other-model'].reserveTokens, 800_000);
+});
+
+test('stale launch labels and model switches use each catalogued model window', async () => {
+ store(role({ compaction: { triggerTokens: 200_000, contextWindowTokens: 1_000_000 } }));
+ const out = await applyRoleLaunchOptions(open('pi', { 'paseo-role-orchestrator.role-id': ID, 'paseo-role-orchestrator.model': 'anthropic/claude-big' }));
+ const { compaction } = JSON.parse(readFileSync(join(out.env.PI_CODING_AGENT_DIR, 'settings.json'), 'utf8'));
+ // Pi chooses these settings by the current model, even if the launch label is stale.
+ for (const [model, window, expected] of [
+  ['anthropic/claude-big', 1_000_000, 800_000],
+  ['anthropic/claude-small', 500_000, 300_000],
+  ['openai-codex/codex', 800_000, 600_000],
+ ]) {
+  assert.equal(compaction.modelOverrides[model].reserveTokens, expected);
+  assert.equal(window - compaction.modelOverrides[model].reserveTokens, 200_000);
+ }
+ assert.equal(compaction.modelOverrides['anthropic/claude-tiny'], undefined);
 });
 
 test('no trigger, a trigger at the window, other providers and unlabeled agents change nothing', async () => {
