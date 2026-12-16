@@ -31,7 +31,7 @@ writeFileSync(join(home, 'plugin-data', 'role-orchestrator.json'), JSON.stringif
  role(supervisor, 'Supervisor', 'Supervise delivery.', { enabled: true, allowedRoleIds: [coder], childContexts: { [coder]: 'none' } }),
  role(coder, 'Coder', 'Own the implementation through acceptance.'),
  role(secret, 'Secret', 'Not delegatable.'),
- { ...role(codexSupervisor, 'CodexSupervisor', 'Supervise on codex.', { enabled: true, allowedRoleIds: [coder] }, 'codex'), compaction: { triggerTokens: 350000, contextWindowTokens: 1000000 } },
+ role(codexSupervisor, 'CodexSupervisor', 'Supervise on codex.', { enabled: true, allowedRoleIds: [coder] }, 'codex'),
 ]}));
 
 const { installRoleTools } = await import('./role-tools.ts');
@@ -100,7 +100,6 @@ test('a provider that supports exact preapproval gets the tools preapproved', as
  await runtime.launch(fakePaseo, { workspaceId: 'wks_1', role: 'CodexSupervisor', prompt: 'Ship it.' });
  const agent = created.at(-1);
  assert.equal(agent.config.provider, 'codex/codexsupervisor');
- assert.equal(agent.config.options.model_auto_compact_token_limit, 350000);
  assert.equal(agent.config.mcpServers.roles.type, 'http');
  assert.deepEqual(agent.config.toolPolicy.preapproved.map((ref) => ref.tool).sort(), ['launch_role', 'list_roles']);
 });
