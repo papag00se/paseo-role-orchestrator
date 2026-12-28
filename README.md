@@ -71,4 +71,10 @@ npm run typecheck
 npm test
 ```
 
+The opt-in compaction delivery test uses an isolated Paseo daemon, an installed Pi binary, and a mock model on loopback. Set `PASEO_TEST_CHECKOUT` and `PI_TEST_BIN` to absolute paths. From the Paseo checkout, install its dependencies and run `npm run build:server-deps`; then run this from the plugin checkout:
+
+```bash
+node --import "$PASEO_TEST_CHECKOUT/node_modules/tsx/dist/loader.mjs" --test server/compaction-delivery.integration.test.mjs
+```
+
 [Role settings, delegation, completion evidence, and known limits →](docs/REFERENCE.md)

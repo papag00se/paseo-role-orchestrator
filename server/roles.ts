@@ -17,15 +17,6 @@ const file = join(
   "role-orchestrator.json",
 );
 
-/** A trigger at or above the window is the same as no trigger. */
-function cleanCompaction(input: RoleDraft["compaction"]): RoleDraft["compaction"] {
-  const { triggerTokens, contextWindowTokens } = input;
-  if (triggerTokens === null || (contextWindowTokens !== null && triggerTokens >= contextWindowTokens)) {
-    return { triggerTokens: null, contextWindowTokens };
-  }
-  return input;
-}
-
 function clean(input: unknown): StoredRoles {
   if (!input || typeof input !== "object" || !("roles" in input) || !Array.isArray(input.roles)) {
     return { version: 1, roles: [] };
@@ -98,7 +89,7 @@ export async function addRole(draft: RoleDraft) {
         restrictChildCommunication: draft.delegation.restrictChildCommunication,
       },
       promptCacheRetention: draft.promptCacheRetention,
-      compaction: cleanCompaction(draft.compaction),
+      compaction: draft.compaction,
       rereadAfterCompaction: draft.rereadAfterCompaction,
       periodicPrompt: draft.periodicPrompt,
       createdAt: now,
@@ -132,7 +123,7 @@ export async function editRole(input: RoleDraft & { id: string }) {
         restrictChildCommunication: input.delegation.restrictChildCommunication,
       },
       promptCacheRetention: input.promptCacheRetention,
-      compaction: cleanCompaction(input.compaction),
+      compaction: input.compaction,
       rereadAfterCompaction: input.rereadAfterCompaction,
       periodicPrompt: input.periodicPrompt,
       createdAt: prior.createdAt,

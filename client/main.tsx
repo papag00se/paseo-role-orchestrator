@@ -306,7 +306,7 @@ function RoleEditor({
     if (contextWindow && contextWindow !== draft.compaction.contextWindowTokens) {
       setDraft((current) => ({ ...current, compaction: { ...current.compaction, contextWindowTokens: contextWindow } }));
     } else if (!contextWindow && draft.model && !catalogWindow.isLoading && draft.compaction.contextWindowTokens !== null) {
-      setDraft((current) => ({ ...current, compaction: { triggerTokens: null, contextWindowTokens: null } }));
+      setDraft((current) => ({ ...current, compaction: { ...current.compaction, contextWindowTokens: null } }));
     }
   }, [contextWindow, draft.model, catalogWindow.isLoading]);
   const cacheDefault = draft.delegation.enabled ? "long" : "short";
@@ -381,7 +381,7 @@ function RoleEditor({
             onSelect={(model) => {
               const next = models.find((candidate) => candidate.id === model);
               setTriggerText(null);
-              update({ model: model ?? "", thinkingOptionId: next?.defaultThinkingOptionId ?? null, compaction: { triggerTokens: null, contextWindowTokens: null } });
+              update({ model: model ?? "", thinkingOptionId: next?.defaultThinkingOptionId ?? null, compaction: { ...draft.compaction, contextWindowTokens: null } });
             }}
           />
           <Picker
@@ -425,19 +425,19 @@ function RoleEditor({
           <View>
             <Text style={styles.label}>Compaction trigger (tokens)</Text>
             <TextInput
-              value={triggerText ?? (contextWindow ? String(draft.compaction.triggerTokens ?? contextWindow) : "")}
-              editable={Boolean(contextWindow)}
+              value={triggerText ?? (draft.compaction.triggerTokens !== null ? String(draft.compaction.triggerTokens) : "")}
+              editable={isPi && Boolean(draft.model)}
               keyboardType="number-pad"
               onChangeText={(text) => {
                 setTriggerText(text);
                 const tokens = Number.parseInt(text.replace(/\D/g, ""), 10);
-                update({ compaction: { ...draft.compaction, triggerTokens: Number.isFinite(tokens) && contextWindow && tokens >= 1000 && tokens < contextWindow ? tokens : null } });
+                update({ compaction: { ...draft.compaction, triggerTokens: Number.isSafeInteger(tokens) && tokens >= 1000 && tokens <= 100_000_000 ? tokens : null } });
               }}
               placeholder={isPi ? "Choose a model first" : "Not available for this provider"}
               placeholderTextColor={theme.colors.foregroundMuted}
               style={styles.input}
             />
-            <Text style={styles.hint}>{contextWindow ? `Compact the context at this many tokens. Defaults to the model's window (${contextWindow.toLocaleString()}), which is normal compaction; lower it to compact earlier. A value at or above the window is ignored.` : "Needs a known context window. Only Pi providers support it; other providers compact on their own schedule."}</Text>
+            <Text style={styles.hint}>{isPi ? `Leave blank for normal compaction. The trigger applies to each Pi model with a larger context window; smaller models use their normal settings.${contextWindow ? ` The selected model's window is ${contextWindow.toLocaleString()} tokens.` : ""}` : "Only Pi providers support this setting; other providers compact on their own schedule."}</Text>
           </View>
           <Pressable
             accessibilityRole="checkbox"

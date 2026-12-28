@@ -65,7 +65,7 @@ export function runPass(paseo: PaseoApi, now = Date.now()): Promise<void> {
       // A paused loop sends nothing; its interval restarts when it is resumed (restartInterval).
       if (!pauses[agent.id] && now >= start + schedule.minutes * 60_000 && (agent.status === "idle" || agent.status === "closed")) {
         try {
-          await paseo.agents.ref(agent.id).send(schedule.prompt, { messageId: `${PERIODIC_MESSAGE_PREFIX}${randomUUID()}` });
+          await paseo.agents.ref(agent.id).send(schedule.prompt, { messageId: `${PERIODIC_MESSAGE_PREFIX}${randomUUID()}`, activeTurnBehavior: "queue" });
           start = now;
           changed = true;
         } catch (error) {
