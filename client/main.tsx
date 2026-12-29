@@ -9,7 +9,7 @@ import {
 } from "@getpaseo/plugin/client";
 import { Icon, Modal, ScrollView, TextInput, useToast } from "@getpaseo/plugin/client/react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { PaseoProviderSnapshotResult } from "@getpaseo/client";
+import { useProviderCatalog, useProviderModels, useProviderModes } from "./provider-catalog";
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { buildRoleRunTree, COMPLETION_AGENT_LABEL, fetchRoleAgents, PARENT_AGENT_LABEL, type RoleRunAgent } from "../shared/role-runs";
@@ -66,19 +66,7 @@ const blankRole = (): RoleDraft => ({
   delegation: { enabled: false, allowedRoleIds: [], childContexts: {}, completionGateEnabled: false, restrictChildCommunication: false }
 });
 
-type ProviderEntry = PaseoProviderSnapshotResult["entries"][number];
-type ProviderModel = NonNullable<ProviderEntry["models"]>[number];
-type ProviderMode = NonNullable<ProviderEntry["modes"]>[number];
 type PickerOption = { id: string; label: string; description?: string };
-
-function useProviderCatalog() {
-  const paseo = usePaseo();
-  return useQuery({
-    queryKey: ["role-orchestrator", "provider-catalog"],
-    queryFn: async () => (await paseo.providers.snapshot()).entries,
-    staleTime: 30_000,
-  });
-}
 
 function useRoles(hostId: string) {
   const callList = useRpc(listRoles);
@@ -266,6 +254,7 @@ function Picker({
 }
 
 function RoleEditor({
+  hostId,
   open,
   role,
   roles,
@@ -274,6 +263,7 @@ function RoleEditor({
   onOpenChange,
   onSave,
 }: {
+  hostId: string;
   open: boolean;
   role: Role | null;
   roles: Role[];
@@ -283,21 +273,19 @@ function RoleEditor({
   onSave: (draft: RoleDraft) => void;
 }) {
   const [draft, setDraft] = useState<RoleDraft>(blankRole);
-  const providerCatalog = useProviderCatalog();
+  const providerCatalog = useProviderCatalog(hostId, open);
+  const modelCatalog = useProviderModels(hostId, draft.provider, open);
+  const modeCatalog = useProviderModes(hostId, draft.provider, open);
   const [triggerText, setTriggerText] = useState<string | null>(null);
   useEffect(() => { setDraft(role ? roleDraft(role) : blankRole()); setTriggerText(null); }, [role, open]);
   const update = (patch: Partial<RoleDraft>) => setDraft((current) => ({ ...current, ...patch }));
-  const providerEntries = (providerCatalog.data ?? []).filter(
-    (entry) => entry.enabled && (entry.status === "ready" || entry.provider === draft.provider),
-  );
-  const selectedProvider = providerEntries.find((entry) => entry.provider === draft.provider);
-  const models = (selectedProvider?.models ?? []).filter((model) => model.isSelectable !== false);
+  const models = modelCatalog.data ?? [];
   const selectedModel = models.find((model) => model.id === draft.model);
   // The model's window: the provider's own figure when it reports one, else Pi's catalog through the plugin.
   const isPi = draft.provider === "pi" || draft.provider === "pi-worker";
   const callWindow = useRpc(getContextWindow);
   const catalogWindow = useQuery({
-    queryKey: ["role-orchestrator", "context-window", draft.model],
+    queryKey: ["role-orchestrator", hostId, "context-window", draft.provider, draft.model],
     queryFn: () => callWindow({ provider: draft.provider, model: draft.model }),
     enabled: open && isPi && Boolean(draft.model) && !selectedModel?.contextWindowMaxTokens,
   });
@@ -305,16 +293,10 @@ function RoleEditor({
   useEffect(() => {
     if (contextWindow && contextWindow !== draft.compaction.contextWindowTokens) {
       setDraft((current) => ({ ...current, compaction: { ...current.compaction, contextWindowTokens: contextWindow } }));
-    } else if (!contextWindow && draft.model && !catalogWindow.isLoading && draft.compaction.contextWindowTokens !== null) {
-      setDraft((current) => ({ ...current, compaction: { triggerTokens: null, contextWindowTokens: null } }));
     }
-  }, [contextWindow, draft.model, catalogWindow.isLoading]);
+  }, [contextWindow, draft.compaction.contextWindowTokens]);
   const cacheDefault = draft.delegation.enabled ? "long" : "short";
-  const providerOptions: PickerOption[] = providerEntries.map((entry) => ({
-    id: entry.provider,
-    label: entry.label ?? entry.provider,
-    description: entry.description ?? entry.provider,
-  }));
+  const providerOptions: PickerOption[] = (providerCatalog.data ?? []).map(({ provider }) => ({ id: provider, label: provider }));
   const modelOptions: PickerOption[] = models.map((model) => ({
     id: model.id,
     label: model.label,
@@ -325,7 +307,7 @@ function RoleEditor({
     label: option.label,
     description: option.description ?? option.id,
   }));
-  const modeOptions: PickerOption[] = (selectedProvider?.modes ?? []).map((mode) => ({
+  const modeOptions: PickerOption[] = (modeCatalog.data ?? []).map((mode) => ({
     id: mode.id,
     label: mode.label,
     description: mode.description ?? mode.id,
@@ -351,6 +333,9 @@ function RoleEditor({
   return (
     <Modal title={role ? "Edit role" : "New role"} open={open} onOpenChange={onOpenChange}>
       <Modal.Content contentContainerStyle={{ gap: 13, paddingBottom: 8 }}>
+          {providerCatalog.isError || modelCatalog.isError || modeCatalog.isError ? (
+            <Text accessibilityRole="alert" style={styles.dangerText}>Could not load {providerCatalog.isError ? "providers" : modelCatalog.isError ? "models" : "provider modes"}: {(providerCatalog.error ?? modelCatalog.error ?? modeCatalog.error)?.message}</Text>
+          ) : null}
           <View>
             <Text style={styles.label}>Name</Text>
             <TextInput value={draft.name} onChangeText={(name) => update({ name })} placeholder="Architect" placeholderTextColor={theme.colors.foregroundMuted} style={styles.input} />
@@ -364,7 +349,7 @@ function RoleEditor({
             label="Provider"
             value={draft.provider || null}
             options={providerOptions}
-            placeholder={providerCatalog.isLoading ? "Loading available providers…" : "Choose a provider"}
+            placeholder={draft.provider || (providerCatalog.isLoading ? "Loading available providers…" : "Choose a provider")}
             emptyMessage="No ready providers are available. Check Paseo provider setup."
             theme={theme}
             styles={styles}
@@ -374,36 +359,43 @@ function RoleEditor({
             label="Model"
             value={draft.model || null}
             options={modelOptions}
-            placeholder={draft.provider ? "Choose a model" : "Choose a provider first"}
-            emptyMessage={draft.provider ? "This provider has no selectable models." : "Choose a provider first."}
+            placeholder={draft.model || (!draft.provider ? "Choose a provider first" : modelCatalog.isLoading ? "Loading models…" : "Choose a model")}
+            emptyMessage={!draft.provider ? "Choose a provider first." : modelCatalog.isLoading ? "Loading models…" : "This provider has no selectable models."}
             theme={theme}
             styles={styles}
             onSelect={(model) => {
               const next = models.find((candidate) => candidate.id === model);
               setTriggerText(null);
-              update({ model: model ?? "", thinkingOptionId: next?.defaultThinkingOptionId ?? null, compaction: { triggerTokens: null, contextWindowTokens: null } });
+              update({ model: model ?? "", thinkingOptionId: next?.defaultThinkingOptionId ?? null, compaction: { ...draft.compaction, contextWindowTokens: null } });
             }}
           />
           <Picker
             label="Reasoning level"
             value={draft.thinkingOptionId}
             options={thinkingOptions}
-            placeholder={draft.model ? "Use provider default" : "Choose a model first"}
-            emptyMessage={draft.model ? "This model does not expose reasoning levels." : "Choose a model first."}
+            placeholder={draft.thinkingOptionId ?? (draft.model ? "Use provider default" : "Choose a model first")}
+            emptyMessage={!draft.model ? "Choose a model first." : modelCatalog.isLoading ? "Loading reasoning levels…" : "This model does not expose reasoning levels."}
             theme={theme}
             styles={styles}
             onSelect={(thinkingOptionId) => update({ thinkingOptionId })}
           />
-          <Picker
-            label="Provider mode"
-            value={draft.modeId}
-            options={modeOptions}
-            placeholder={draft.provider ? "Use provider default" : "Choose a provider first"}
-            emptyMessage={draft.provider ? "This provider does not expose modes." : "Choose a provider first."}
-            theme={theme}
-            styles={styles}
-            onSelect={(modeId) => update({ modeId })}
-          />
+          {draft.modeId || modeOptions.length > 0 ? (
+            <View>
+              <Picker
+                label="Provider mode"
+                value={draft.modeId}
+                options={modeOptions}
+                placeholder={draft.modeId ?? "Use provider default"}
+                emptyMessage={modeCatalog.isLoading ? "Loading provider modes…" : "No provider modes are available."}
+                theme={theme}
+                styles={styles}
+                onSelect={(modeId) => update({ modeId })}
+              />
+              <Text style={styles.hint}>Optional operating or permission preset for this provider.</Text>
+            </View>
+          ) : draft.provider && modeCatalog.isSuccess ? (
+            <Text style={styles.hint}>This provider has no operating or permission modes.</Text>
+          ) : null}
           <View>
             <Text style={styles.label}>System / role prompt</Text>
             <TextInput value={draft.systemPrompt} onChangeText={(systemPrompt) => update({ systemPrompt })} multiline textAlignVertical="top" placeholder="Persistent instructions for every agent launched with this role." placeholderTextColor={theme.colors.foregroundMuted} style={[styles.input, { minHeight: 150 }]} />
@@ -425,19 +417,19 @@ function RoleEditor({
           <View>
             <Text style={styles.label}>Compaction trigger (tokens)</Text>
             <TextInput
-              value={triggerText ?? (contextWindow ? String(draft.compaction.triggerTokens ?? contextWindow) : "")}
-              editable={Boolean(contextWindow)}
+              value={triggerText ?? (draft.compaction.triggerTokens !== null ? String(draft.compaction.triggerTokens) : "")}
+              editable={isPi && Boolean(draft.model)}
               keyboardType="number-pad"
               onChangeText={(text) => {
                 setTriggerText(text);
                 const tokens = Number.parseInt(text.replace(/\D/g, ""), 10);
-                update({ compaction: { ...draft.compaction, triggerTokens: Number.isFinite(tokens) && contextWindow && tokens >= 1000 && tokens < contextWindow ? tokens : null } });
+                update({ compaction: { ...draft.compaction, triggerTokens: Number.isSafeInteger(tokens) && tokens >= 1000 && tokens <= 100_000_000 ? tokens : null } });
               }}
               placeholder={isPi ? "Choose a model first" : "Not available for this provider"}
               placeholderTextColor={theme.colors.foregroundMuted}
               style={styles.input}
             />
-            <Text style={styles.hint}>{contextWindow ? `Compact the context at this many tokens. Defaults to the model's window (${contextWindow.toLocaleString()}), which is normal compaction; lower it to compact earlier. A value at or above the window is ignored.` : "Needs a known context window. Only Pi providers support it; other providers compact on their own schedule."}</Text>
+            <Text style={styles.hint}>{isPi ? `Leave blank for normal compaction. The trigger applies to each Pi model with a larger context window; smaller models use their normal settings.${contextWindow ? ` The selected model's window is ${contextWindow.toLocaleString()} tokens.` : ""}` : "Only Pi providers support this setting; other providers compact on their own schedule."}</Text>
           </View>
           <Pressable
             accessibilityRole="checkbox"
@@ -570,18 +562,17 @@ function CompletionJudgeCard({ hostId, theme, styles }: { hostId: string; theme:
   const get = useRpc(getCompletionJudge);
   const save = useRpc(saveCompletionJudge);
   const settingsQuery = useQuery({ queryKey: ["role-orchestrator", hostId, "completion-judge"], queryFn: () => get({}) });
-  const catalog = useProviderCatalog();
   const [draft, setDraft] = useState<CompletionJudge | null>(null);
+  const catalog = useProviderCatalog(hostId);
+  const modelCatalog = useProviderModels(hostId, draft?.provider ?? "");
   useEffect(() => { if (settingsQuery.data) setDraft(settingsQuery.data); }, [settingsQuery.data]);
   if (!draft) return settingsQuery.isError
     ? <Text accessibilityRole="alert" style={styles.dangerText}>Could not load the completion judge: {settingsQuery.error.message}</Text>
     : <ActivityIndicator color={theme.colors.accent} />;
-  const providers = (catalog.data ?? []).filter((entry) => entry.enabled && (entry.status === "ready" || entry.provider === draft.provider));
-  const provider = providers.find((entry) => entry.provider === draft.provider);
-  const models = (provider?.models ?? []).filter((model) => model.isSelectable !== false);
+  const models = modelCatalog.data ?? [];
   const providerOptions = [
     { id: SAME_AS_AGENT, label: "Same as the agent being judged", description: "Use each role agent's own provider and model" },
-    ...providers.map((entry) => ({ id: entry.provider, label: entry.label ?? entry.provider, description: entry.description ?? entry.provider })),
+    ...(catalog.data ?? []).map(({ provider }) => ({ id: provider, label: provider })),
   ];
   const modelOptions = models.map((model) => ({ id: model.id, label: model.label, description: model.description ?? model.id }));
   const thinkingOptions = (models.find((model) => model.id === draft.model)?.thinkingOptions ?? []).map((option) => ({ id: option.id, label: option.label, description: option.description ?? option.id }));
@@ -596,6 +587,7 @@ function CompletionJudgeCard({ hostId, theme, styles }: { hostId: string; theme:
   return <View style={styles.card}>
     <View style={styles.header}><Text style={[styles.name, styles.grow]}>Completion judge</Text><Button label="Save" kind="primary" onPress={() => void saveDraft()} theme={theme} styles={styles} icon="Save" /></View>
     <Text style={styles.detail}>Roles with completion checking on are judged by the Juke plugin on the whole user ask. This is the model Juke uses for them. By default each agent is judged by its own model.</Text>
+    {catalog.isError || modelCatalog.isError ? <Text accessibilityRole="alert" style={styles.dangerText}>Could not load {catalog.isError ? "providers" : "models"}: {(catalog.error ?? modelCatalog.error)?.message}</Text> : null}
     <Picker label="Provider" value={same ? SAME_AS_AGENT : draft.provider} options={providerOptions} placeholder="Choose a provider" emptyMessage="No ready providers are available." theme={theme} styles={styles} onSelect={(providerId) => setDraft({ provider: !providerId || providerId === SAME_AS_AGENT ? "" : providerId, model: "", thinkingOptionId: null })} />
     {same ? null : <Picker label="Model" value={draft.model || null} options={modelOptions} placeholder="Choose a model" emptyMessage="No selectable models are available." theme={theme} styles={styles} onSelect={(modelId) => { const model = models.find((candidate) => candidate.id === modelId); setDraft({ ...draft, model: modelId ?? "", thinkingOptionId: model?.defaultThinkingOptionId ?? null }); }} />}
     {same ? null : <Picker label="Reasoning level" value={draft.thinkingOptionId} options={thinkingOptions} placeholder="Use provider default" emptyMessage="This model does not expose reasoning levels." theme={theme} styles={styles} onSelect={(thinkingOptionId) => setDraft({ ...draft, thinkingOptionId })} />}
@@ -632,6 +624,7 @@ export function RoleCatalogSurface({ theme, host, layout }: PluginSurfaceProps) 
         {!rolesQuery.isLoading && roles.length === 0 ? <View style={styles.card}><Text style={styles.empty}>Create roles here, then open the Roles workspace panel to launch them.</Text></View> : null}
       </View>
       <RoleEditor
+        hostId={host.id}
         open={editing !== null}
         role={editing === "new" ? null : editing}
         roles={roles}

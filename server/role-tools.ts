@@ -385,7 +385,7 @@ export async function installRoleTools(): Promise<RoleToolsRuntime> {
     const child = (await paseo.agents.ref(childId).refresh())?.agent;
     const parentId = child?.labels[PARENT_AGENT_LABEL];
     if (!parentId) throw new Error("This agent has no parent to message.");
-    await paseo.agents.ref(parentId).send(`Message from your subagent "${child.title || childId}" (agent ${childId}):\n\n${message}`);
+    await paseo.agents.ref(parentId).send(`Message from your subagent "${child.title || childId}" (agent ${childId}):\n\n${message}`, { activeTurnBehavior: "queue" });
     return { delivered: true, parentAgentId: parentId };
   };
 

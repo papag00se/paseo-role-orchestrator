@@ -45,8 +45,8 @@ export async function newestCompaction(paseo: PaseoApi, agentId: string, after: 
     for (let index = page.entries.length - 1; index >= 0; index--) {
       const entry = page.entries[index];
       if (entry.seqStart <= after) return null;
-      const item = entry.item as { type: string; status?: string };
-      if (item.type === "compaction" && item.status === "completed") return entry.seqStart;
+      const item = entry.item as { type: string; status?: string; outcome?: string };
+      if (item.type === "compaction" && item.status === "completed" && !item.outcome) return entry.seqStart;
     }
     if (!page.hasOlder || !page.startCursor) return null;
     page = await timeline.refetch({ direction: "before", cursor: page.startCursor, projection: "canonical", limit: PAGE_LIMIT });
@@ -84,7 +84,7 @@ export function installCompactionReread(server: PluginServerContext) {
       writes = writes.then(() => saveHandled(state));
       await writes;
       if (!contract) return;
-      await paseo.agents.ref(agentId).send(`${REREAD_HEADER}\n\n${contract}`);
+      await paseo.agents.ref(agentId).send(`${REREAD_HEADER}\n\n${contract}`, { activeTurnBehavior: "queue" });
     } catch (error) {
       console.error("Compaction re-read failed", { agentId, error });
     } finally {
